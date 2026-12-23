@@ -2,6 +2,16 @@
 
 A fast, self-contained Manifest V3 browser extension to detect, download, and cleanly remux web videos into `.mp4` / `.webm` named with the active tab's video title.
 
+<p align="center">
+  <img src="docs/popup.png" width="380" alt="StreamGrab popup showing the video on the current page, with a quality menu and a Download button">
+</p>
+
+The Download Manager, opened with **Manager ↗** in the popup:
+
+<p align="center">
+  <img src="docs/manager.png" width="800" alt="Download Manager with a manual URL downloader, settings, and the download queue and history">
+</p>
+
 ## Why It Works Where Other Extensions Fail
 
 | Problem in Typical Plugins | How StreamGrab Solves It |
