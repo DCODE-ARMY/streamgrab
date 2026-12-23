@@ -58,6 +58,7 @@ A fast, self-contained Manifest V3 browser extension to detect, download, and cl
    - The cleaned video title from the tab is pre-filled (and editable).
    - Pick quality (defaults to highest available) and click **Download** (or **Record Live** for live streams).
    - Close the popup whenever you want — downloads continue in the background with live progress (`42%` → `MUX` → `✓`) on the icon badge.
+   - **Clear history** on the Downloads tab empties the list. Saved videos are never deleted, and it asks before dropping downloads you could still resume.
 3. **Instant 1-Click Mode**: Open the **Settings** tab in the popup and toggle **Instant 1-Click Scrape Mode** ON — clicking the toolbar icon will immediately scrape the top video on the current tab without opening the popup! (Right-click the icon → **Open StreamGrab Manager & Settings** anytime to change settings.)
 4. **Hidden `blob:` / MediaSource players**: Click **Capture** in the **MSE Stream Capture** bar (optionally restarting the video from `0:00`), let the video play/buffer, then click **Stop & Save** to losslessly remux the captured video + audio buffers into `.mp4`.
 

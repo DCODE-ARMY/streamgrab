@@ -31,6 +31,7 @@ import {
   pickVariantByQualityPref,
 } from '../core/hlsParser.js';
 import { probeManifest } from '../core/manifestProbe.js';
+import { splitHistory } from '../core/jobHistory.js';
 import {
   applyNowPlaying,
   clearEarlierStreams,
@@ -84,6 +85,7 @@ const tabOriginMap = new Map();        // tabId -> origin (to match requests fro
 const jobs = new Map();                // jobId -> JobRecord
 const downloadIdToJob = new Map();     // chromeDownloadId -> { jobId, blobUrl, ruleKey, isSecondary }
 const activeDnrRules = new Map();      // ruleKey -> ruleId
+const removedCompanionJobs = new Set(); // removed here, but the companion has not confirmed yet
 
 let nextDnrRuleId = 10000;
 let settings = { ...DEFAULT_SETTINGS };
@@ -96,7 +98,8 @@ let orphanCheckTimer = null;
 // ---------------------------------------------------------------------------
 async function initServiceWorker() {
   try {
-    const stored = await chrome.storage.local.get('streamgrab_settings');
+    const stored = await chrome.storage.local.get(['streamgrab_settings', 'removed_companion_jobs']);
+    for (const id of stored?.removed_companion_jobs || []) removedCompanionJobs.add(id);
     if (stored?.streamgrab_settings) {
       settings = { ...DEFAULT_SETTINGS, ...stored.streamgrab_settings };
     }
@@ -1865,6 +1868,33 @@ async function checkCompanionHealth() {
   }
 }
 
+/**
+ * Forget companion jobs. The companion keeps its own history, so when it is not running the removal
+ * is remembered and repeated once it is back. Otherwise it would list the jobs again.
+ */
+async function removeCompanionJobs(ids) {
+  for (const id of ids) {
+    jobs.delete(id);
+    removedCompanionJobs.add(id);
+  }
+  await saveRemovedCompanionJobs();
+  await sendCompanionRemovals(ids);
+}
+
+async function sendCompanionRemovals(ids) {
+  try {
+    for (const jobId of ids) await companionPost('/remove', { jobId });
+  } catch {
+    // Not running: pollCompanionJobsOnce() tries again
+  }
+}
+
+async function saveRemovedCompanionJobs() {
+  await chrome.storage.local
+    .set({ removed_companion_jobs: Array.from(removedCompanionJobs).slice(-200) })
+    .catch(() => {});
+}
+
 async function pollCompanionJobsOnce() {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), 1500);
@@ -1885,6 +1915,7 @@ async function pollCompanionJobsOnce() {
 
     for (const cj of data.jobs) {
       seenIds.add(cj.jobId);
+      if (removedCompanionJobs.has(cj.jobId)) continue;
       const prev = jobs.get(cj.jobId);
       if (!prev || prev.status !== cj.status || prev.phase !== cj.phase) {
         statusChanged = true;
@@ -1901,6 +1932,16 @@ async function pollCompanionJobsOnce() {
       if (cj.status === 'downloading' || cj.status === 'paused') {
         anyRunning = true;
       }
+    }
+
+    if (removedCompanionJobs.size > 0) {
+      const stillListed = [];
+      for (const id of removedCompanionJobs) {
+        if (seenIds.has(id)) stillListed.push(id);
+        else removedCompanionJobs.delete(id);
+      }
+      saveRemovedCompanionJobs();
+      sendCompanionRemovals(stillListed);
     }
 
     // Reconcile any local companion job missing from companion's list (e.g. wiped/restarted)
@@ -2319,8 +2360,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
             if (res?.job) jobs.set(msg.jobId, { ...res.job, _srcTabId: job._srcTabId, _srcStreamId: job._srcStreamId });
             startCompanionPolling();
           } else if (msg.action === 'remove') {
-            await companionPost('/remove', { jobId: msg.jobId }).catch(() => {});
-            jobs.delete(msg.jobId);
+            await removeCompanionJobs([msg.jobId]);
           }
           updateBadgeForTab();
           scheduleSessionPersist();
@@ -2379,14 +2419,13 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return true;
   }
 
-  if (msg.type === 'UI_CLEAR_COMPLETED_JOBS') {
+  if (msg.type === 'UI_CLEAR_HISTORY') {
     readyPromise.then(async () => {
-      for (const [id, j] of jobs.entries()) {
-        if (j.status === 'complete' || j.status === 'error' || j.status === 'cancelled') {
-          jobs.delete(id);
-        }
-      }
-      await companionPost('/clear-completed', {}).catch(() => {});
+      const { finished, resumable } = splitHistory(jobs.values());
+      const ids = msg.includeResumable ? [...finished, ...resumable] : finished;
+      const companionIds = ids.filter((id) => jobs.get(id).engine === 'companion');
+      for (const id of ids) jobs.delete(id);
+      await removeCompanionJobs(companionIds);
       scheduleSessionPersist();
       broadcastToUi({ type: 'JOBS_UPDATED', jobs: getJobsList() });
       sendResponse({ ok: true, jobs: getJobsList() });

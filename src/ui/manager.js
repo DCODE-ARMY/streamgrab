@@ -1,3 +1,4 @@
+import { setupClearHistory } from './clearHistory.js';
 import { formatBytes, formatDuration } from '../core/mediaClassifier.js';
 import { formatBadgeQuality, getQualityTier, pickVariantByQualityPref } from '../core/hlsParser.js';
 import {
@@ -176,7 +177,19 @@ function updateManagerJobCard(el, job) {
   }
 }
 
+const refreshClearHistory = setupClearHistory({
+  button: $('mClearHistoryBtn'),
+  confirmBox: $('mClearHistoryConfirm'),
+  getJobs: () => jobs,
+  onCleared: (left) => {
+    jobs = left || [];
+    renderJobs();
+  },
+  showToast,
+});
+
 function renderJobs() {
+  refreshClearHistory();
   $('mJobsCount').textContent = `${jobs.length} job${jobs.length === 1 ? '' : 's'}`;
   const container = $('mJobsList');
 
@@ -380,14 +393,6 @@ $('manualStartBtn').onclick = async () => {
     refreshAll();
   } else {
     showToast(res?.error || 'Could not start download');
-  }
-};
-
-$('mClearDoneBtn').onclick = async () => {
-  const res = await chrome.runtime.sendMessage({ type: 'UI_CLEAR_COMPLETED_JOBS' });
-  if (res?.ok) {
-    jobs = res.jobs || [];
-    renderJobs();
   }
 };
 

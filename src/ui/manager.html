@@ -20,7 +20,6 @@
           <span class="status-dot" id="mCompanionDot"></span>
           <span id="mCompanionText">Companion Offline</span>
         </span>
-        <button class="btn btn-sm" id="mClearDoneBtn">Clear Finished</button>
       </div>
     </header>
 
@@ -147,8 +146,12 @@
     <section class="card" style="gap: 10px;">
       <div class="section-header" style="margin: 0;">
         <span class="section-title">Downloads Queue &amp; History</span>
-        <span class="pill pill-meta" id="mJobsCount">0 jobs</span>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="pill pill-meta" id="mJobsCount">0 jobs</span>
+          <button class="btn btn-sm" id="mClearHistoryBtn">Clear history</button>
+        </div>
       </div>
+      <div class="banner banner-amber confirm-box hidden" id="mClearHistoryConfirm"></div>
       <div id="mJobsList" style="display:flex; flex-direction:column; gap:9px;"></div>
     </section>
 

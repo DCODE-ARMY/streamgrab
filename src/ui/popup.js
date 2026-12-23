@@ -1,3 +1,4 @@
+import { setupClearHistory } from './clearHistory.js';
 import { formatBytes, formatDuration } from '../core/mediaClassifier.js';
 import { formatBadgeQuality, getQualityTier, pickVariantByQualityPref } from '../core/hlsParser.js';
 import { getSavedDirHandle, queryDirPermission, requestDirPermission } from '../core/folderStore.js';
@@ -597,7 +598,19 @@ function renderEarlierSection(earlier, forceOpen) {
   return section;
 }
 
+const refreshClearHistory = setupClearHistory({
+  button: $('clearHistoryBtn'),
+  confirmBox: $('clearHistoryConfirm'),
+  getJobs: () => state.jobs,
+  onCleared: (jobs) => {
+    state.jobs = jobs || [];
+    renderJobs();
+  },
+  showToast,
+});
+
 function renderJobs() {
+  refreshClearHistory();
   const activeCount = state.jobs.filter((j) => j.status === 'downloading' || j.status === 'paused').length;
   $('downloadsCount').textContent = String(activeCount || state.jobs.length);
 
@@ -814,14 +827,6 @@ $('sendPageCompanionBtn').addEventListener('click', async () => {
   });
   if (res?.ok) showToast('Page sent to yt-dlp Companion!');
   else showError(res?.error || 'Companion rejected request');
-});
-
-$('clearDoneBtn').addEventListener('click', async () => {
-  const res = await chrome.runtime.sendMessage({ type: 'UI_CLEAR_COMPLETED_JOBS' });
-  if (res?.ok) {
-    state.jobs = res.jobs || [];
-    renderJobs();
-  }
 });
 
 async function saveSettingPatch(patch) {
