@@ -1984,6 +1984,45 @@ async function startCompanionPolling() {
   }
 }
 
+let pairing = null;
+
+/** Ask the companion for its token. The user confirms in a dialog that the companion shows. */
+function pairWithCompanion() {
+  pairing ??= requestPairing().finally(() => { pairing = null; });
+  return pairing;
+}
+
+async function requestPairing() {
+  await readyPromise;
+  const post = (path, body) => fetch(`${companionBaseUrl()}${path}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  const res = await post('/pair', {}).catch(() => null);
+  if (!res) throw new Error('The companion is not running.');
+  if (res.status === 401 || res.status === 404) {
+    throw new Error('This companion is an older version. Download the latest one, or paste its token in Settings.');
+  }
+  const { pairId, error } = await res.json();
+  if (!res.ok) throw new Error(error || 'The companion refused the request.');
+
+  const deadline = Date.now() + 130_000;
+  while (Date.now() < deadline) {
+    await new Promise((r) => setTimeout(r, 700));
+    await chrome.runtime.getPlatformInfo(); // an extension call keeps this worker alive while we wait
+    const answer = await post('/pair/status', { pairId }).then((r) => r.json()).catch(() => null);
+    if (!answer) throw new Error('The companion stopped.');
+    if (answer.status === 'approved') {
+      await saveSettings({ companionToken: answer.token });
+      return;
+    }
+    if (answer.status !== 'pending') throw new Error('The connection was declined.');
+  }
+  throw new Error('Nobody answered the question on the companion.');
+}
+
 async function companionPost(path, body = {}) {
   await readyPromise;
   const res = await fetch(`${companionBaseUrl()}${path}`, {
@@ -2466,6 +2505,17 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     saveSettings(msg.patch || {})
       .then(() => sendResponse({ ok: true, settings }))
       .catch((err) => sendResponse({ ok: false, error: err?.message || String(err) }));
+    return true;
+  }
+
+  if (msg.type === 'UI_PAIR_COMPANION') {
+    // The popup closes as soon as the companion's dialog takes focus, so also tell whoever is open
+    pairWithCompanion()
+      .then(() => ({ ok: true }), (err) => ({ ok: false, error: err?.message || String(err) }))
+      .then((result) => {
+        broadcastToUi({ type: 'COMPANION_PAIRED', ...result });
+        sendResponse(result);
+      });
     return true;
   }
 

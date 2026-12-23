@@ -1,4 +1,5 @@
 import { setupClearHistory } from './clearHistory.js';
+import { setupConnectCompanion } from './connectCompanion.js';
 import { formatBytes, formatDuration } from '../core/mediaClassifier.js';
 import { formatBadgeQuality, getQualityTier, pickVariantByQualityPref } from '../core/hlsParser.js';
 import {
@@ -344,12 +345,21 @@ async function refreshTabStreams() {
   }
 }
 
+const refreshConnect = setupConnectCompanion({
+  box: $('mConnectBox'),
+  text: $('mConnectText'),
+  button: $('mConnectBtn'),
+  onConnected: () => refreshAll(),
+  showToast,
+});
+
 async function refreshAll() {
   // Run companion health check and jobs fetch in parallel
   const [comp, res] = await Promise.all([
     chrome.runtime.sendMessage({ type: 'UI_CHECK_COMPANION' }).catch(() => ({ online: false })),
     chrome.runtime.sendMessage({ type: 'UI_GET_JOBS' }).catch(() => null),
   ]);
+  refreshConnect(comp);
   companionOnline = Boolean(comp?.online);
   companionDir = comp?.downloadsDir || '';
   companionFreeBytes = Number(comp?.freeBytes) || 0;
@@ -359,7 +369,7 @@ async function refreshAll() {
   $('mCompanionText').textContent = companionOnline
     ? `Native Engine Online (${comp.ytdlpVersion || 'yt-dlp'}${comp.ffmpegInstalled ? ' + ffmpeg' : ''}${freeLabel})`
     : comp?.authRequired
-      ? 'Companion Token Required'
+      ? 'Companion not connected'
       : 'Companion Offline';
   if (companionOnline && companionStorageWarning) {
     $('mStorageWarnText').textContent = companionStorageWarning;

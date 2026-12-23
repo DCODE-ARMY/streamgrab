@@ -1,6 +1,6 @@
 {
   "name": "streamgrab-extension",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "private": true,
   "description": "Video & stream downloader for Chrome, Edge, Brave and other Chromium browsers (Manifest V3) with HLS, DASH, Direct MP4/WebM, MSE Capture, and local FFmpeg WASM remuxing.",
   "license": "GPL-3.0-or-later",

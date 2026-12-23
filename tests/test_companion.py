@@ -9,9 +9,12 @@ import importlib.util
 import json
 from pathlib import Path
 import shutil
+import sys
 import tempfile
 import threading
+import time
 import unittest
+from unittest import mock
 from urllib.parse import urlencode
 
 SERVER_PY = Path(__file__).resolve().parent.parent / "companion" / "server.py"
@@ -23,7 +26,9 @@ class CompanionTest(unittest.TestCase):
         cls.tmp = Path(tempfile.mkdtemp(prefix="sg-companion-test-"))
         app = cls.tmp / "app"
         app.mkdir()
-        shutil.copy(SERVER_PY, app / "server.py")
+        for name in ("server.py", "ffmpeg_setup.py"):
+            shutil.copy(SERVER_PY.with_name(name), app / name)
+        sys.path.insert(0, str(app))
         spec = importlib.util.spec_from_file_location("sg_server_under_test", app / "server.py")
         cls.srv = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(cls.srv)
@@ -108,6 +113,79 @@ class CompanionTest(unittest.TestCase):
         self.assertEqual(self.srv.path_with_ext(stem, ext).name, "Clip v1.5.mp4")
         # Typed without a video extension: ".5" is part of the name
         self.assertEqual(resolve(str(self.out / "Other v2.5"))[:2], (self.out.resolve() / "Other v2.5", "mp4"))
+
+    def test_health_says_what_is_missing(self):
+        with mock.patch.multiple(self.srv, CACHED_YTDLP_CMD=["yt-dlp"], CACHED_FFMPEG_DIR=None):
+            self.assertIn("missing ffmpeg", self.srv.setup_warning())
+        with mock.patch.multiple(self.srv, CACHED_YTDLP_CMD=None, CACHED_FFMPEG_DIR=None):
+            self.assertIn("missing yt-dlp", self.srv.setup_warning())
+        with mock.patch.multiple(self.srv, CACHED_YTDLP_CMD=["yt-dlp"], CACHED_FFMPEG_DIR="x"):
+            self.assertEqual(self.srv.setup_warning(), "")
+
+    def test_pairing_dialog_script_runs(self):
+        fake = self.tmp / "faketk" / "tkinter"
+        fake.mkdir(parents=True)
+        (fake / "__init__.py").write_text(
+            "class Tk:\n    def __getattr__(self, name): return lambda *a, **k: None\n", encoding="utf-8")
+        (fake / "messagebox.py").write_text(
+            "def askyesno(title, text, parent=None): return 'chrome-extension://me' in text and '\\n\\n' in text\n",
+            encoding="utf-8")
+        with mock.patch.dict("os.environ", {"PYTHONPATH": str(fake.parent)}):
+            self.assertTrue(self.srv.ask_pairing_permission("chrome-extension://me"))
+            self.assertFalse(self.srv.ask_pairing_permission("other"))
+
+    # --- Connecting an extension without copying the token
+
+    EXT = {"Origin": "chrome-extension://abcdefghijklmnopabcdefghijklmnop"}
+
+    def pair(self, path="/pair", body=None, headers=None):
+        h = {"Content-Type": "application/json", **(self.EXT if headers is None else headers)}
+        return self.request("POST", path, json.dumps(body or {}), token=False, headers=h)
+
+    def pair_result(self, pair_id):
+        for _ in range(100):
+            code, res = self.pair("/pair/status", {"pairId": pair_id})
+            if res.get("status") != "pending":
+                return code, res
+            time.sleep(0.02)
+        self.fail("pairing never finished")
+
+    def test_pairing_hands_out_the_token_only_after_yes(self):
+        self.srv.reset_pairing()
+        answer = threading.Event()
+
+        def dialog(_origin):
+            answer.wait(5)
+            return True
+
+        with mock.patch.object(self.srv, "ask_pairing_permission", dialog):
+            code, res = self.pair()
+            self.assertEqual(code, 202)
+            self.assertEqual(self.pair("/pair/status", {"pairId": res["pairId"]})[1], {"ok": True, "status": "pending"})
+            self.assertEqual(self.pair()[0], 409)  # one question at a time
+            answer.set()
+            _, done = self.pair_result(res["pairId"])
+        self.assertEqual((done["status"], done["token"]), ("approved", self.srv.AUTH_TOKEN))
+        self.assertNotIn("token", self.pair("/pair/status", {"pairId": res["pairId"]})[1])  # only once
+
+    def test_pairing_declined_gives_no_token_and_blocks_repeats(self):
+        self.srv.reset_pairing()
+        with mock.patch.object(self.srv, "ask_pairing_permission", return_value=False):
+            _, res = self.pair()
+            _, done = self.pair_result(res["pairId"])
+            self.assertEqual(done, {"ok": True, "status": "declined"})
+            self.assertEqual(self.pair()[0], 429)
+
+    def test_pairing_is_closed_to_web_pages_and_strangers(self):
+        self.srv.reset_pairing()
+        with mock.patch.object(self.srv, "ask_pairing_permission", return_value=True) as ask:
+            self.assertEqual(self.pair(headers={"Origin": "https://evil.test"})[0], 403)
+            self.assertEqual(self.pair(headers={})[0], 403)
+            ask.assert_not_called()
+            _, res = self.pair()
+            other = {"Origin": "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"}
+            for args in (("/pair/status", {"pairId": res["pairId"]}, other), ("/pair/status", {"pairId": "guess"}, None)):
+                self.assertNotIn("token", self.pair(*args)[1])
 
 
 if __name__ == "__main__":

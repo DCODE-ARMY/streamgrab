@@ -54,11 +54,11 @@ The Download Manager, opened with **Manager ↗** in the popup:
 
 ## Install
 
-1. Get a build: unzip the latest [release](https://github.com/dcode-army/streamgrab/releases), or run `npm install && npm run build`
-2. Open your browser's extensions page: `brave://extensions`, `chrome://extensions` or `edge://extensions`
-3. Enable **Developer mode**
-4. Click **Load unpacked** and select the `dist` folder (or the unzipped release)
-5. Pin **StreamGrab** to your toolbar!
+1. Download `streamgrab-….zip` from the [latest release](https://github.com/DCODE-ARMY/streamgrab/releases/latest) and extract it.
+2. Open your browser's extensions page (`chrome://extensions`, `edge://extensions` or `brave://extensions`) and turn on **Developer mode**.
+3. Click **Load unpacked** and choose the extracted folder.
+
+**[Step-by-step guide with pictures, the companion, and troubleshooting](docs/SETUP.md)**
 
 ## Daily Usage
 
@@ -72,14 +72,15 @@ The Download Manager, opened with **Manager ↗** in the popup:
 3. **Instant 1-Click Mode**: Open the **Settings** tab in the popup and toggle **Instant 1-Click Scrape Mode** ON — clicking the toolbar icon will immediately scrape the top video on the current tab without opening the popup! (Right-click the icon → **Open StreamGrab Manager & Settings** anytime to change settings.)
 4. **Hidden `blob:` / MediaSource players**: Click **Capture** in the **MSE Stream Capture** bar (optionally restarting the video from `0:00`), let the video play/buffer, then click **Stop & Save** to losslessly remux the captured video + audio buffers into `.mp4`.
 
-## Optional Local `yt-dlp` Companion (for YouTube / TikTok / Instagram / X)
+## The companion (optional)
 
-StreamGrab works 100% standalone with zero external installs. If you also want `yt-dlp`'s 1,000+ site extractors integrated directly into the extension popup:
+StreamGrab works on its own. The companion adds YouTube, TikTok, Instagram, X and the other sites `yt-dlp` supports, large videos as one MP4, and resuming after a restart.
 
-1. Double-click `companion\start-companion.bat` (auto-installs `yt-dlp` via `pip` if needed and starts a localhost-only bridge at `http://127.0.0.1:47892`).
-2. If you installed a release instead of building it yourself, copy the token from `companion/token.txt` into the popup's **Settings** tab. A local build already contains it.
-3. ffmpeg is needed for merging. Put `ffmpeg` and `ffprobe` in `companion/bin/`, or have them on your `PATH`.
-4. The StreamGrab popup will automatically show **yt-dlp Companion Online** with a 1-click **Send Page** button (forwarding your tab's title, cookies, and headers).
+1. Download `streamgrab-companion-….zip` from the [latest release](https://github.com/DCODE-ARMY/streamgrab/releases/latest) and extract it.
+2. Double-click `start-companion.bat`. It sets up Python, `yt-dlp` and ffmpeg for you if they are missing.
+3. Click **Connect** in the StreamGrab popup and choose **Yes**.
+
+It only accepts connections from your own PC, and only from an extension you allowed. [Full guide](docs/SETUP.md#part-2-the-companion-optional).
 
 ### Where files are saved
 
@@ -95,7 +96,7 @@ npm test                # Extension unit and local HTTP integration tests
 npm run test:companion  # Companion server tests
 ```
 
-To publish a version, update it in `package.json` and `src/extension/manifest.json`, then push a matching tag (`v1.5.0`). GitHub Actions builds the zip and attaches it to the release.
+To publish a version, update it in `package.json` and `src/extension/manifest.json`, then push a matching tag (`v1.5.0`). GitHub Actions builds both zips and attaches them to the release.
 
 ## Responsible use
 

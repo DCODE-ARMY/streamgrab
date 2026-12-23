@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "StreamGrab — Universal Video Downloader",
   "short_name": "StreamGrab",
-  "version": "1.5.2",
+  "version": "1.6.0",
   "minimum_chrome_version": "116",
   "description": "Detect and download web videos: HLS, DASH, MP4/WebM and MSE capture, with lossless MP4 remuxing in the browser.",
   "permissions": [

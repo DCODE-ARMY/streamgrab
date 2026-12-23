@@ -22,7 +22,20 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build:release
-      - run: mv release "streamgrab-$GITHUB_REF_NAME" && zip -qr "streamgrab-$GITHUB_REF_NAME.zip" "streamgrab-$GITHUB_REF_NAME"
-      - run: gh release create "$GITHUB_REF_NAME" "streamgrab-$GITHUB_REF_NAME.zip" --verify-tag --generate-notes
+      # The folder names stay the same in every version, so an update can be extracted over the old one
+      - name: Pack the extension
+        run: mv release streamgrab && zip -qr "streamgrab-$GITHUB_REF_NAME.zip" streamgrab
+      - name: Pack the companion
+        run: |
+          mkdir streamgrab-companion
+          cp companion/*.py companion/*.bat companion/*.vbs LICENSE streamgrab-companion/
+          zip -qr "streamgrab-companion-$GITHUB_REF_NAME.zip" streamgrab-companion
+      - run: gh release create "$GITHUB_REF_NAME" *.zip --verify-tag --generate-notes --notes "$NOTES"
         env:
           GH_TOKEN: ${{ github.token }}
+          NOTES: |
+            **Which file do I need?**
+            - `streamgrab-${{ github.ref_name }}.zip` is the extension. Start here.
+            - `streamgrab-companion-${{ github.ref_name }}.zip` is optional. It adds YouTube and other sites, and saves large videos as one MP4.
+
+            [Setup guide](https://github.com/DCODE-ARMY/streamgrab/blob/main/docs/SETUP.md)

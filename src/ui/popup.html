@@ -32,6 +32,14 @@
     </button>
   </nav>
 
+  <div class="banner banner-green connect-box hidden" id="connectBox">
+    <div>
+      <strong>Companion found</strong>
+      <div id="connectText">Connect it once to use it for downloads.</div>
+    </div>
+    <button class="btn btn-primary btn-sm" id="connectBtn">Connect</button>
+  </div>
+
   <!-- STREAMS PANEL -->
   <section class="panel" id="panel-streams">
     <div>
@@ -210,7 +218,8 @@
         <input class="input" id="setCompanionUrl" type="text" placeholder="http://127.0.0.1:47892">
         <button class="btn btn-sm" id="testCompanionBtn">Test</button>
       </div>
-      <input class="input" id="setCompanionToken" type="password" placeholder="Companion token (from companion/token.txt)">
+      <input class="input" id="setCompanionToken" type="password" placeholder="Companion token (filled in when you click Connect)">
+      <a class="help-link" href="https://github.com/DCODE-ARMY/streamgrab/blob/main/docs/SETUP.md#part-2-the-companion-optional" target="_blank" rel="noreferrer">What is the companion, and how do I set it up?</a>
     </div>
   </section>
 

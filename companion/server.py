@@ -9,6 +9,7 @@ Security
  - Every request needs the 256-bit token from token.txt and a matching Host header.
  - Requests with a web page's Origin are rejected; only browser extensions are allowed.
    A missing Origin is accepted because Chromium omits it on extension GET requests.
+ - The token is handed to an extension only after the user says Yes in a dialog on this PC.
  - Output paths are never taken from the request, only from this server's own dialogs.
 
 Downloads
@@ -37,12 +38,13 @@ import threading
 import time
 from urllib.parse import parse_qs, urlparse
 
+from ffmpeg_setup import find_ffmpeg_dir
+
 HOST = "127.0.0.1"
 PORT = 47892
 ALLOWED_HOSTS = {f"{HOST}:{PORT}", f"localhost:{PORT}"}
 
 COMPANION_DIR = Path(__file__).resolve().parent
-BIN_DIR = COMPANION_DIR / "bin"
 TOKEN_FILE = COMPANION_DIR / "token.txt"
 CONFIG_FILE = COMPANION_DIR / "config.json"
 JOBS_STATE_FILE = COMPANION_DIR / "jobs.json"
@@ -528,16 +530,6 @@ def find_ytdlp():
     return None
 
 
-def find_ffmpeg_dir() -> str | None:
-    local_ffmpeg = BIN_DIR / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
-    if local_ffmpeg.exists():
-        return str(BIN_DIR)
-    sys_ffmpeg = shutil.which("ffmpeg")
-    if sys_ffmpeg:
-        return str(Path(sys_ffmpeg).resolve().parent)
-    return None
-
-
 def get_ytdlp_version(cmd) -> str:
     if not cmd:
         return "not-installed"
@@ -561,6 +553,16 @@ AUTH_TOKEN = load_or_create_token()
 CACHED_YTDLP_CMD = find_ytdlp()
 CACHED_YTDLP_VERSION = "yt-dlp" if CACHED_YTDLP_CMD else "not-installed"
 CACHED_FFMPEG_DIR = find_ffmpeg_dir()
+
+
+def setup_warning() -> str:
+    missing = "yt-dlp" if not CACHED_YTDLP_CMD else "ffmpeg" if not CACHED_FFMPEG_DIR else ""
+    if not missing:
+        return ""
+    return (
+        f"The companion is missing {missing}, so many videos cannot be saved. "
+        "Check your internet connection, close the companion window and run start-companion again."
+    )
 
 
 def _load_ytdlp_version_async():
@@ -744,7 +746,7 @@ def cleanup_partial_files(stem_str: str):
         pass
 
 
-def run_dialog_subprocess(script: str, args: list[str]) -> str:
+def run_dialog_subprocess(script: str, args: list[str], timeout: int = 600) -> str:
     """Run tkinter dialogs in an isolated child Python process so GUI crashes never kill the server."""
     with DIALOG_LOCK:
         creation_flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" and hasattr(subprocess, "CREATE_NO_WINDOW") else 0
@@ -755,7 +757,7 @@ def run_dialog_subprocess(script: str, args: list[str]) -> str:
             encoding="utf-8",
             errors="replace",
             creationflags=creation_flags,
-            timeout=600,
+            timeout=timeout,
         )
         if proc.returncode != 0:
             return ""
@@ -782,6 +784,44 @@ def open_native_save_as_dialog(initial_dir: str, default_stem: str) -> str:
         "r.destroy(); print(p or '')"
     )
     return run_dialog_subprocess(script, [initial_dir, default_stem])
+
+
+PAIRING_TIMEOUT_SEC = 120
+PAIRING_RETRY_SEC = 30
+PAIRING: dict = {}
+
+
+def reset_pairing():
+    PAIRING.clear()
+    PAIRING.update(id="", origin="", status="", declined_at=-PAIRING_RETRY_SEC)
+
+
+reset_pairing()
+
+
+def ask_pairing_permission(origin: str) -> bool:
+    script = (
+        "import sys, tkinter as tk; from tkinter import messagebox; "
+        "r=tk.Tk(); r.withdraw(); r.attributes('-topmost', True); "
+        "ok=messagebox.askyesno('StreamGrab companion', "
+        "'Allow the StreamGrab extension to connect?\\n\\n'"
+        "'Choose Yes only if you just clicked Connect in the extension.\\n\\n'+sys.argv[1], parent=r); "
+        "r.destroy(); print('yes' if ok else '')"
+    )
+    try:
+        return run_dialog_subprocess(script, [origin], timeout=PAIRING_TIMEOUT_SEC) == "yes"
+    except subprocess.SubprocessError:
+        return False
+
+
+def _run_pairing(pair_id: str, origin: str):
+    allowed = ask_pairing_permission(origin)
+    with JOBS_LOCK:
+        if PAIRING["id"] != pair_id:
+            return
+        PAIRING["status"] = "approved" if allowed else "declined"
+        if not allowed:
+            PAIRING["declined_at"] = time.monotonic()
 
 
 def write_netscape_cookies(cookies: list[dict]) -> str | None:
@@ -1463,7 +1503,7 @@ class CompanionHandler(BaseHTTPRequestHandler):
                 "configuredDirAvailable": storage["configuredDirAvailable"],
                 "freeBytes": storage["freeBytes"],
                 "fsType": storage.get("fsType", ""),
-                "storageWarning": storage["storageWarning"],
+                "storageWarning": storage["storageWarning"] or setup_warning(),
                 "activeJobs": active_count,
                 "autoStartEnabled": is_autostart_enabled(),
             }, origin)
@@ -1476,6 +1516,46 @@ class CompanionHandler(BaseHTTPRequestHandler):
             return
 
         self._json(404, {"error": "Not found"}, origin)
+
+    def _handle_pairing(self, path: str):
+        """
+        Lets an extension obtain the token once the user agrees. Asking returns at once and the
+        extension polls for the answer, because its worker may not wait longer than 30 seconds.
+        """
+        ok, origin = self._check_security(require_token=False)
+        if not ok:
+            return
+        if not origin:
+            self._json(403, {"error": "Only browser extensions can connect"}, origin=None)
+            return
+        payload = self._read_json_body(origin)
+        if payload is None:
+            return
+
+        if path == "/pair/status":
+            with JOBS_LOCK:
+                known = hmac.compare_digest(str(payload.get("pairId") or "").encode(), PAIRING["id"].encode())
+                if not PAIRING["id"] or not known or PAIRING["origin"] != origin:
+                    self._json(404, {"error": "Unknown request"}, origin)
+                    return
+                res = {"ok": True, "status": PAIRING["status"]}
+                if PAIRING["status"] == "approved":
+                    res["token"] = AUTH_TOKEN
+                    PAIRING.update(id="", status="")
+            self._json(200, res, origin)
+            return
+
+        with JOBS_LOCK:
+            if PAIRING["status"] == "pending":
+                self._json(409, {"error": "The companion is already asking. Look for its window."}, origin)
+                return
+            if time.monotonic() - PAIRING["declined_at"] < PAIRING_RETRY_SEC:
+                self._json(429, {"error": "The connection was declined. Try again in half a minute."}, origin)
+                return
+            pair_id = secrets.token_urlsafe(24)
+            PAIRING.update(id=pair_id, origin=origin, status="pending")
+        threading.Thread(target=_run_pairing, args=(pair_id, origin), daemon=True).start()
+        self._json(202, {"ok": True, "pairId": pair_id}, origin)
 
     def _handle_import(self, origin: str | None, query: str):
         """Save a file the browser engine already downloaded (small MP4s, live and MSE captures)."""
@@ -1539,11 +1619,15 @@ class CompanionHandler(BaseHTTPRequestHandler):
 
     def do_POST(self):
         global NEXT_RUN_ID
+        route = urlparse(self.path)
+        if route.path in ("/pair", "/pair/status"):
+            self._handle_pairing(route.path)
+            return
+
         ok, origin = self._check_security(require_token=True)
         if not ok:
             return
 
-        route = urlparse(self.path)
         if route.path == "/import":
             self._handle_import(origin, route.query)
             return
@@ -1785,14 +1869,16 @@ if __name__ == "__main__":
     try:
         httpd = ExclusiveThreadingHTTPServer((HOST, PORT), CompanionHandler)
     except OSError as e:
-        print(f"[StreamGrab Companion] Could not bind {HOST}:{PORT} (already running?): {e}")
+        print(f"The companion seems to be running already, so this window can be closed. ({e})")
         sys.exit(1)
     # Fetch yt-dlp version, autostart status & warm storage cache asynchronously AFTER port is bound
     threading.Thread(target=_load_ytdlp_version_async, daemon=True).start()
     threading.Thread(target=_refresh_autostart_cache, daemon=True).start()
     threading.Thread(target=get_cached_storage_status_summary, daemon=True).start()
-    print(f"StreamGrab Native Companion listening on http://{HOST}:{PORT}")
-    print(f"  ffmpeg     : {CACHED_FFMPEG_DIR or 'NOT FOUND'}")
-    print(f"  Token File : {TOKEN_FILE}")
+    print(f"\nThe StreamGrab companion is running (http://{HOST}:{PORT}).")
+    print("  1. Keep this window open. Closing it stops the companion.")
+    print("  2. First time: open StreamGrab in your browser and click Connect.")
+    print(f"\n  ffmpeg: {CACHED_FFMPEG_DIR or 'not found'}")
+    print(f"  token:  {TOKEN_FILE}\n")
     # 5s idle poll_interval cuts idle CPU wakeups 10x
     httpd.serve_forever(poll_interval=5.0)

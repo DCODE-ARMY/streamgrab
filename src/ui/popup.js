@@ -1,4 +1,5 @@
 import { setupClearHistory } from './clearHistory.js';
+import { setupConnectCompanion } from './connectCompanion.js';
 import { formatBytes, formatDuration } from '../core/mediaClassifier.js';
 import { formatBadgeQuality, getQualityTier, pickVariantByQualityPref } from '../core/hlsParser.js';
 import { getSavedDirHandle, queryDirPermission, requestDirPermission } from '../core/folderStore.js';
@@ -678,8 +679,17 @@ function renderSettings() {
   $('setCompanionToken').value = state.settings.companionToken || '';
 }
 
+const refreshConnect = setupConnectCompanion({
+  box: $('connectBox'),
+  text: $('connectText'),
+  button: $('connectBtn'),
+  onConnected: () => loadTabState().then(checkCompanion),
+  showToast,
+});
+
 async function checkCompanion() {
   const res = await chrome.runtime.sendMessage({ type: 'UI_CHECK_COMPANION' }).catch(() => ({ online: false }));
+  refreshConnect(res);
   state.companionOnline = Boolean(res?.online);
   state.companionDir = res?.downloadsDir || '';
   state.companionFreeBytes = Number(res?.freeBytes) || 0;
@@ -691,7 +701,7 @@ async function checkCompanion() {
   $('companionStatusText').textContent = state.companionOnline
     ? `Online (${res.ytdlpVersion || 'yt-dlp'}${res.ffmpegInstalled ? ' + ffmpeg' : ''})`
     : res?.authRequired
-      ? 'Token Required'
+      ? 'Not connected'
       : 'Offline';
   $('companionBar').classList.toggle('hidden', !state.companionOnline);
   if (state.companionOnline && state.companionStorageWarning) {
