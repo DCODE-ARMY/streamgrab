@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>StreamGrab — Download Manager</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="manager-body">
+  <div class="manager-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">SG</div>
+        <div>
+          <div class="brand-title">StreamGrab Download Manager</div>
+          <div class="brand-sub">Multi-threaded HLS / DASH / Direct MP4 / MSE Remux Engine</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span style="font-size:12px; color:var(--text-muted); display:inline-flex; align-items:center; gap:6px; margin-right:8px;">
+          <span class="status-dot" id="mCompanionDot"></span>
+          <span id="mCompanionText">Companion Offline</span>
+        </span>
+        <button class="btn btn-sm" id="mClearDoneBtn">Clear Finished</button>
+      </div>
+    </header>
+
+    <div class="banner banner-amber hidden" id="mStorageWarnBanner" style="margin-bottom: 12px;">
+      <span>⚠</span>
+      <span id="mStorageWarnText">Storage warning</span>
+    </div>
+
+    <div class="grid-2">
+      <!-- Manual URL Scraper -->
+      <section class="card" style="gap: 10px;">
+        <div class="section-header" style="margin: 0;">
+          <span class="section-title">Manual Stream / URL Downloader</span>
+        </div>
+        <div>
+          <label class="field-label" for="manualUrl">Stream URL (.m3u8, .mpd, .mp4, .webm)</label>
+          <input class="input" id="manualUrl" type="url" placeholder="https://example.com/playlist.m3u8">
+        </div>
+        <div class="input-row">
+          <div style="flex: 1;">
+            <label class="field-label" for="manualTitle">Save Filename</label>
+            <input class="input" id="manualTitle" type="text" placeholder="My Video Title">
+          </div>
+          <div style="width: 120px;">
+            <label class="field-label" for="manualKind">Format</label>
+            <select class="select" id="manualKind">
+              <option value="">Auto-detect</option>
+              <option value="hls">HLS (.m3u8)</option>
+              <option value="dash">DASH (.mpd)</option>
+              <option value="direct">Direct Video</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label class="field-label" for="manualReferer">Referer Header (optional, prevents 403)</label>
+          <input class="input" id="manualReferer" type="url" placeholder="https://source-site.com/watch">
+        </div>
+        <div style="display:flex; justify-content:flex-end;">
+          <button class="btn btn-primary" id="manualStartBtn">⬇ Start Download</button>
+        </div>
+      </section>
+
+      <!-- Settings Card -->
+      <section class="card" style="gap: 10px;">
+        <div class="section-header" style="margin: 0;">
+          <span class="section-title">Extension Settings</span>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-title">Use Native Engine by Default (yt-dlp + ffmpeg)</span>
+            <span class="setting-desc">Multi-GB MP4 remuxing &amp; disk resume; auto-falls back to browser when offline</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="mPreferCompanion" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-title">Instant 1-Click Scrape Mode</span>
+            <span class="setting-desc">Click toolbar icon to auto-scrape top video immediately</span>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="mInstantClick">
+            <span class="slider"></span>
+          </label>
+        </div>
+        <div class="setting-row">
+          <div class="setting-info">
+            <span class="setting-title">Parallel Threads (<strong id="mConcVal">8</strong>)</span>
+            <span class="setting-desc">Concurrent segment/range workers</span>
+          </div>
+          <input type="range" id="mConcurrency" min="2" max="16" step="1" value="8" style="width: 130px;">
+        </div>
+        <div class="input-row">
+          <div style="flex:1;">
+            <label class="field-label" for="mQuality">Default Quality</label>
+            <select class="select" id="mQuality">
+              <option value="best">Best (4K / Max)</option>
+              <option value="2160">4K (2160p)</option>
+              <option value="1440">2K (1440p)</option>
+              <option value="1080">1080p</option>
+              <option value="720">720p</option>
+              <option value="480">480p</option>
+            </select>
+          </div>
+          <div style="flex:1;">
+            <label class="field-label" for="mMaxWasmMb">RAM Guard (Max WASM Remux)</label>
+            <select class="select" id="mMaxWasmMb">
+              <option value="150">150 MB (Low RAM)</option>
+              <option value="300">300 MB (Default)</option>
+              <option value="450">450 MB</option>
+              <option value="600">600 MB</option>
+              <option value="0">0 MB (Direct Disk Only)</option>
+            </select>
+          </div>
+          <div style="flex:1;">
+            <label class="field-label" for="mSaveMode">Download Location</label>
+            <select class="select" id="mSaveMode">
+              <option value="auto">Auto-save (Brave Downloads)</option>
+              <option value="ask">Ask Every Time (Save As)</option>
+              <option value="folder">Custom Folder (Any Drive)</option>
+            </select>
+          </div>
+          <div style="flex:1;" id="mSubfolderWrap">
+            <label class="field-label" for="mSubfolder">Save Subfolder</label>
+            <input class="input" id="mSubfolder" type="text" placeholder="StreamGrab">
+          </div>
+        </div>
+        <div id="mCustomFolderRow" class="setting-row hidden">
+          <div class="setting-info">
+            <span class="setting-title" id="mFolderName">No custom folder selected</span>
+            <span class="setting-desc" id="mFolderPerm">Pick any folder on any drive for direct-to-disk saving</span>
+          </div>
+          <div style="display:flex; gap:6px;">
+            <button class="btn btn-primary btn-sm" id="mPickFolderBtn">Choose Folder…</button>
+            <button class="btn btn-sm" id="mClearFolderBtn">Reset</button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Active & History Downloads -->
+    <section class="card" style="gap: 10px;">
+      <div class="section-header" style="margin: 0;">
+        <span class="section-title">Downloads Queue &amp; History</span>
+        <span class="pill pill-meta" id="mJobsCount">0 jobs</span>
+      </div>
+      <div id="mJobsList" style="display:flex; flex-direction:column; gap:9px;"></div>
+    </section>
+
+    <!-- Inspected Tab Streams (if opened from a tab) -->
+    <section class="card hidden" id="mTabSection" style="gap: 10px;">
+      <div class="section-header" style="margin: 0;">
+        <span class="section-title" id="mTabTitle">Inspected Tab Streams</span>
+        <button class="btn btn-amber btn-sm" id="mTabMseBtn">Capture MSE from Tab</button>
+      </div>
+      <div id="mTabStreams" style="display:flex; flex-direction:column; gap:8px;"></div>
+    </section>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+  <script type="module" src="manager.js"></script>
+</body>
+</html>

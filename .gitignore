@@ -1,0 +1,13 @@
+node_modules/
+
+# dist/ embeds your private companion token. Publish release/ as a zip instead.
+dist/
+release/
+
+# Companion: private token, chosen folder, download history, large binaries
+companion/token.txt
+companion/config.json
+companion/jobs.json
+companion/*.tmp
+companion/bin/
+__pycache__/

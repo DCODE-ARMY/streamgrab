@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>StreamGrab</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body class="popup-body">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">SG</div>
+      <div>
+        <div class="brand-title">StreamGrab</div>
+        <div class="brand-sub" id="tabHostLabel">Scanning tab…</div>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn btn-icon btn-sm" id="rescanBtn" title="Rescan current tab">↻</button>
+      <button class="btn btn-sm" id="openManagerBtn" title="Open full Download Manager">Manager ↗</button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-tab="streams">
+      Streams <span class="tab-count" id="streamsCount">0</span>
+    </button>
+    <button class="tab-btn" data-tab="downloads">
+      Downloads <span class="tab-count" id="downloadsCount">0</span>
+    </button>
+    <button class="tab-btn" data-tab="settings">
+      Settings
+    </button>
+  </nav>
+
+  <!-- STREAMS PANEL -->
+  <section class="panel" id="panel-streams">
+    <div>
+      <label class="field-label" for="titleInput">Save As Filename (auto-extracted from tab)</label>
+      <div class="input-row">
+        <input class="input" id="titleInput" type="text" placeholder="Video title…">
+        <button class="btn btn-sm" id="resetTitleBtn" title="Restore auto title">Auto</button>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-top:6px;">
+        <label class="checkbox-label">
+          <input type="checkbox" id="quickAskSaveAs">
+          <span id="quickAskLabel">Ask where to save (Save As)</span>
+        </label>
+        <span style="font-size:11px; color:var(--text-dim); max-width:165px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" id="quickSaveDest">Downloads</span>
+      </div>
+    </div>
+
+    <div class="banner banner-amber hidden" id="drmBanner">
+      <span>⚠️</span>
+      <div id="drmBannerText">DRM-protected stream detected. Encrypted DRM content cannot be downloaded.</div>
+    </div>
+
+    <div class="banner banner-amber hidden" id="storageWarnBanner">
+      <span>💾</span>
+      <div id="storageWarnText"></div>
+    </div>
+
+    <div class="banner banner-red hidden" id="errorBanner">
+      <span>✕</span>
+      <div id="errorBannerText"></div>
+    </div>
+
+    <div class="stream-list" id="streamList"></div>
+
+    <!-- MSE Capture Box -->
+    <div class="mse-box" id="mseBox">
+      <div class="mse-row">
+        <div>
+          <div style="font-weight: 700; font-size: 12.5px; color: #fbbf24;">
+            MSE Stream Capture <span id="mseStatusTag" class="pill pill-meta" style="margin-left: 4px;">Standby</span>
+          </div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
+            For sites using hidden <code>blob:</code> players with no .m3u8/.mpd manifest.
+          </div>
+        </div>
+        <button class="btn btn-amber btn-sm" id="startMseBtn">Capture</button>
+      </div>
+      <label class="checkbox-label">
+        <input type="checkbox" id="mseRestartCheck" checked>
+        Restart video from 0:00 when capture starts
+      </label>
+    </div>
+
+    <!-- Native Companion Status Bar -->
+    <div class="banner banner-green hidden" id="companionBar" style="align-items: center; justify-content: space-between;">
+      <div>
+        <strong>Native Engine Active (yt-dlp + ffmpeg)</strong>
+        <div style="font-size: 11px; opacity: 0.9;" id="companionBarSub">Multi-GB MP4 remuxing &amp; disk resume enabled</div>
+      </div>
+      <button class="btn btn-sm" id="sendPageCompanionBtn" title="Extract directly from this page URL via yt-dlp">Page URL</button>
+    </div>
+
+    <!-- Active Jobs Quick Preview -->
+    <div id="inlineActiveJobs" class="hidden" style="display: flex; flex-direction: column; gap: 7px;"></div>
+  </section>
+
+  <!-- DOWNLOADS PANEL -->
+  <section class="panel hidden" id="panel-downloads">
+    <div class="section-header" style="margin-bottom: 2px;">
+      <span class="section-title">Queue &amp; Recent Downloads</span>
+      <button class="btn btn-sm" id="clearDoneBtn">Clear Finished</button>
+    </div>
+    <div id="jobsList" style="display: flex; flex-direction: column; gap: 8px;"></div>
+  </section>
+
+  <!-- SETTINGS PANEL -->
+  <section class="panel hidden" id="panel-settings">
+    <div class="setting-row">
+      <div class="setting-info">
+        <span class="setting-title">Use Native Engine by Default (yt-dlp + ffmpeg)</span>
+        <span class="setting-desc">Handles 4–20 GB MP4 remuxing &amp; disk resume (&lt;50 MB RAM). Automatically falls back to browser engine if offline.</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="setPreferCompanion" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="setting-row" id="autoStartRow">
+      <div class="setting-info">
+        <span class="setting-title">Auto-Start Companion with Windows</span>
+        <span class="setting-desc">Silently starts native yt-dlp + ffmpeg helper on boot</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="setAutoStart" checked>
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <span class="setting-title">Instant 1-Click Scrape Mode</span>
+        <span class="setting-desc">Clicking toolbar icon immediately scrapes top video. Right-click icon → Manager to adjust later.</span>
+      </div>
+      <label class="switch">
+        <input type="checkbox" id="setInstantClick">
+        <span class="slider"></span>
+      </label>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <span class="setting-title">Parallel Download Threads</span>
+        <span class="setting-desc">Higher = faster HLS/DASH/Range speed (<strong id="concurrencyVal">8</strong> threads)</span>
+      </div>
+      <input type="range" id="setConcurrency" min="2" max="16" step="1" value="8" style="width: 110px;">
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <span class="setting-title">Default Quality</span>
+        <span class="setting-desc">Auto-selected resolution for multi-quality streams</span>
+      </div>
+      <select class="select" id="setQuality" style="width: 135px;">
+        <option value="best">Best (4K / Max)</option>
+        <option value="2160">4K (2160p)</option>
+        <option value="1440">2K (1440p)</option>
+        <option value="1080">1080p</option>
+        <option value="720">720p</option>
+        <option value="480">480p</option>
+      </select>
+    </div>
+
+    <div class="setting-row">
+      <div class="setting-info">
+        <span class="setting-title">RAM Guard (Max WASM Remux)</span>
+        <span class="setting-desc">Videos stream straight to OPFS disk (~24 MB RAM buffer); files above this limit skip WASM remux and save directly from disk.</span>
+      </div>
+      <select class="select" id="setMaxWasmMb" style="width: 120px;">
+        <option value="150">150 MB (Low)</option>
+        <option value="300">300 MB (Auto)</option>
+        <option value="450">450 MB</option>
+        <option value="600">600 MB</option>
+        <option value="0">Off (Disk Only)</option>
+      </select>
+    </div>
+
+    <div class="card" style="gap: 7px;">
+      <label class="field-label" for="setSaveMode" style="margin: 0;">Download Location</label>
+      <select class="select" id="setSaveMode">
+        <option value="auto">Auto-save to Brave Downloads (+ subfolder)</option>
+        <option value="ask">Ask where to save every time (Save As dialog)</option>
+        <option value="folder">Save directly to a Custom Folder (any drive)</option>
+      </select>
+      <div id="subfolderRow">
+        <label class="field-label" for="setSubfolder" style="margin-top: 4px;">Downloads Subfolder (optional)</label>
+        <input class="input" id="setSubfolder" type="text" placeholder="e.g. StreamGrab (leave blank for Downloads root)">
+        <span class="setting-desc">Still asked every time without the companion? Turn off "Ask where to save each file" in brave://settings/downloads.</span>
+      </div>
+      <div id="customFolderRow" class="hidden" style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-top:2px;">
+        <span style="font-size:12px; color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" id="customFolderLabel">No folder chosen</span>
+        <button class="btn btn-sm" id="pickFolderBtn">Choose Folder…</button>
+      </div>
+    </div>
+
+    <div class="card" style="gap: 7px;">
+      <div style="display: flex; align-items: center; justify-content: space-between;">
+        <label class="field-label" style="margin: 0;" for="setCompanionUrl">Optional Local yt-dlp Companion</label>
+        <span style="font-size: 11px; color: var(--text-muted); display: inline-flex; align-items: center; gap: 5px;">
+          <span class="status-dot" id="companionDot"></span>
+          <span id="companionStatusText">Offline</span>
+        </span>
+      </div>
+      <div class="input-row">
+        <input class="input" id="setCompanionUrl" type="text" placeholder="http://127.0.0.1:47892">
+        <button class="btn btn-sm" id="testCompanionBtn">Test</button>
+      </div>
+      <input class="input" id="setCompanionToken" type="password" placeholder="Companion token (from companion/token.txt)">
+    </div>
+  </section>
+
+  <div class="toast hidden" id="toast"></div>
+  <script type="module" src="popup.js"></script>
+</body>
+</html>

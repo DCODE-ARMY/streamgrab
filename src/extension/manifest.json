@@ -1,0 +1,56 @@
+{
+  "manifest_version": 3,
+  "name": "StreamGrab — Universal Video Downloader",
+  "short_name": "StreamGrab",
+  "version": "1.5.0",
+  "description": "Fast universal video & stream downloader for Brave/Chromium. Supports HLS (.m3u8), DASH (.mpd), direct MP4/WebM, MSE blob capture, and lossless in-browser MP4 remuxing.",
+  "permissions": [
+    "webRequest",
+    "webNavigation",
+    "declarativeNetRequest",
+    "downloads",
+    "offscreen",
+    "tabs",
+    "scripting",
+    "storage",
+    "unlimitedStorage",
+    "cookies",
+    "contextMenus"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "StreamGrab — Click to scrape video",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["inject.js"],
+      "run_at": "document_start",
+      "all_frames": true,
+      "match_origin_as_fallback": true,
+      "world": "MAIN"
+    }
+  ],
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'"
+  }
+}
