@@ -2,8 +2,9 @@
   "manifest_version": 3,
   "name": "StreamGrab — Universal Video Downloader",
   "short_name": "StreamGrab",
-  "version": "1.5.0",
-  "description": "Fast universal video & stream downloader for Brave/Chromium. Supports HLS (.m3u8), DASH (.mpd), direct MP4/WebM, MSE blob capture, and lossless in-browser MP4 remuxing.",
+  "version": "1.5.1",
+  "minimum_chrome_version": "116",
+  "description": "Detect and download web videos: HLS, DASH, MP4/WebM and MSE capture, with lossless MP4 remuxing in the browser.",
   "permissions": [
     "webRequest",
     "webNavigation",

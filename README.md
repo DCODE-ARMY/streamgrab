@@ -1,6 +1,6 @@
-# StreamGrab — Universal Brave / Chromium Video Downloader (MV3)
+# StreamGrab — Video Downloader for Chrome, Edge, Brave and other Chromium Browsers
 
-A fast, self-contained Manifest V3 browser extension built for Brave (and any Chromium browser) to detect, download, and cleanly remux web videos into `.mp4` / `.webm` named with the active tab's video title.
+A fast, self-contained Manifest V3 browser extension to detect, download, and cleanly remux web videos into `.mp4` / `.webm` named with the active tab's video title.
 
 ## Why It Works Where Other Extensions Fail
 
@@ -8,18 +8,45 @@ A fast, self-contained Manifest V3 browser extension built for Brave (and any Ch
 |---|---|
 | Only detects `.m3u8` URLs | Multi-layer detection: HTTP MIME + URL sniffer, cross-origin iframe & Shadow DOM scanner, MAIN-world `fetch`/`XHR`/`Blob` manifest interceptor, **and** lossless MSE `SourceBuffer` capture |
 | Fails on DASH (`.mpd`) or extensionless CDNs | Full MPEG-DASH parser (`SegmentTemplate`, `SegmentTimeline`, `SegmentList`, `SegmentBase`) + MIME-based detection for extensionless video/manifest URLs |
-| 403 Forbidden / anti-hotlink errors | Captures exact `Referer`, `Origin`, `User-Agent`, and `Authorization` headers and applies scoped MV3 `declarativeNetRequest` session rules (`tabIds: [-1]`) across multi-CDN segment/key hosts + Brave cookies |
+| 403 Forbidden / anti-hotlink errors | Captures exact `Referer`, `Origin`, `User-Agent`, and `Authorization` headers and applies scoped MV3 `declarativeNetRequest` session rules (`tabIds: [-1]`) across multi-CDN segment/key hosts + browser cookies |
 | Raw `.ts` dumps or missing audio tracks | Bundled local **FFmpeg WASM** (`-c copy -movflags +faststart`) automatically muxes separate video + audio tracks and remuxes TS/fMP4 into clean `.mp4` |
 | Slow single-thread downloads & RAM crashes | Adaptive multi-threaded downloader (default 8 threads) with automatic retry/backoff + OPFS disk-backed ordered streaming |
 | Closing popup kills download | Runs invisibly inside an MV3 Offscreen Engine with live percentage badge on the toolbar icon |
 | Messy filenames (`index.m3u8.mp4`) | Smart title extractor checks JSON-LD, OpenGraph, player headings, and cleaned top-tab title with Windows-safe sanitization |
 | Silent failure on DRM sites | Passively detects Widevine/PlayReady/FairPlay EME DRM and warns honestly (DRM-protected streams cannot be downloaded) |
 
-## Install in Brave
+## Supported browsers
+
+| Browser | Status |
+|---|---|
+| Brave, Chrome, Edge | Tested |
+| Opera, Vivaldi and other desktop Chromium browsers (version 116 or later) | Should work, not tested |
+| Firefox, Safari, mobile browsers | Not supported |
+
+## What works and what doesn't
+
+| | Extension only | With the companion |
+|---|---|---|
+| Direct video files (MP4, WebM, MOV, MKV) | Yes | Yes |
+| HLS streams (`.m3u8`), including AES-128 encrypted ones | Yes | Yes |
+| DASH streams (`.mpd`) | Yes | Yes |
+| Live HLS streams | Yes, recorded until you press Stop | Same |
+| Players with no visible stream (`blob:` / MediaSource) | Yes, captured while the video plays | Same |
+| Large HLS/DASH videos (over 300 MB by default) | Saved unconverted: may be `.ts`, or have a separate audio file | Saved as one MP4 |
+| Resume after a browser or PC restart | No | Yes |
+| YouTube, TikTok, Instagram, X and other sites `yt-dlp` knows | Not reliably | Yes |
+
+**Not supported**
+
+- DRM-protected video, such as Netflix, Disney+ or Prime Video. StreamGrab tells you when a page uses DRM.
+- Live DASH streams as a direct download. Use the capture option instead.
+- Subtitles, audio-only files and whole playlists.
+
+## Install
 
 1. Get a build: unzip the latest [release](https://github.com/dcode-army/streamgrab/releases), or run `npm install && npm run build`
-2. Open Brave and go to `brave://extensions`
-3. Enable **Developer mode** (toggle in the top-right corner)
+2. Open your browser's extensions page: `brave://extensions`, `chrome://extensions` or `edge://extensions`
+3. Enable **Developer mode**
 4. Click **Load unpacked** and select the `dist` folder (or the unzipped release)
 5. Pin **StreamGrab** to your toolbar!
 
@@ -45,7 +72,7 @@ StreamGrab works 100% standalone with zero external installs. If you also want `
 
 ### Where files are saved
 
-With the companion running, every download goes to the folder you chose, with no dialog. Without it, small files, live recordings and captures go through the browser's own downloads. Brave asks where to save each file by default, and an extension cannot override that; turn it off in `brave://settings/downloads`.
+With the companion running, every download goes to the folder you chose, with no dialog. Without it, small files, live recordings and captures go through the browser's own downloads. If the browser is set to ask where to save each file (Brave is by default), an extension cannot override that; turn it off in the browser's download settings.
 
 ## Development
 

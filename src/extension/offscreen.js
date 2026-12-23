@@ -192,11 +192,11 @@ async function trySaveToCustomFolder({ jobId, title, saveMode, blob, ext, second
   if (saveMode !== 'folder') return { saved: false, fallbackNote: '' };
   const dirHandle = await getSavedDirHandle();
   if (!dirHandle) {
-    return { saved: false, fallbackNote: 'No custom folder set — saved to Brave Downloads' };
+    return { saved: false, fallbackNote: 'No custom folder set — saved to Downloads' };
   }
   const perm = await queryDirPermission(dirHandle);
   if (perm !== 'granted') {
-    return { saved: false, fallbackNote: 'Custom folder permission expired — saved to Brave Downloads' };
+    return { saved: false, fallbackNote: 'Custom folder permission expired — saved to Downloads' };
   }
 
   const cleanStem = sanitizeFilename(title || 'video', 'video');
@@ -252,8 +252,8 @@ async function deliverJobResult(jobMeta, result) {
     const msg = String(err?.message || err?.name || 'error');
     const isDriveIssue = /NotFoundError|InvalidStateError|QuotaExceeded|not allowed|disconnected|space/i.test(msg);
     folderFallbackNote = isDriveIssue
-      ? `External folder unavailable or full (${err?.name || 'error'}) — kept finished video; saving via Brave Downloads`
-      : `Custom folder write failed (${msg}) — saved to Brave Downloads`;
+      ? `External folder unavailable or full (${err?.name || 'error'}) — kept finished video; saving to Downloads`
+      : `Custom folder write failed (${msg}) — saved to Downloads`;
   }
 
   undelivered.set(jobMeta.jobId, { jobMeta, result });

@@ -1580,7 +1580,7 @@ async function downloadBlobWithFallback({ url, title, ext, subfolder, saveAs }) 
 }
 
 // ---------------------------------------------------------------------------
-// Handle Offscreen Engine Events & Save to Brave Downloads
+// Handle Offscreen Engine Events & Save to Browser Downloads
 // ---------------------------------------------------------------------------
 async function handleOffscreenEvent(msg) {
   await readyPromise;
@@ -1671,7 +1671,7 @@ async function handleOffscreenEvent(msg) {
     await setScopedHeaderRules(nativeRuleKey, [msg.url], job.headers || {}, { includeAllTabs: true });
 
     job.phase = 'saving';
-    job.statusText = 'Streaming large file directly via Brave Downloads…';
+    job.statusText = 'Streaming large file directly via browser downloads…';
 
     try {
       const saved = await downloadBlobWithFallback({

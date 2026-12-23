@@ -1,8 +1,8 @@
 {
   "name": "streamgrab-extension",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "private": true,
-  "description": "Universal Brave/Chromium Manifest V3 video & stream downloader with HLS, DASH, Direct MP4/WebM, MSE Capture, and local FFmpeg WASM remuxing.",
+  "description": "Video & stream downloader for Chrome, Edge, Brave and other Chromium browsers (Manifest V3) with HLS, DASH, Direct MP4/WebM, MSE Capture, and local FFmpeg WASM remuxing.",
   "license": "GPL-3.0-or-later",
   "repository": {
     "type": "git",

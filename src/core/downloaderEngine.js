@@ -1063,7 +1063,7 @@ export class DownloadController {
    * Executes a Direct progressive video download (MP4/WebM/MKV/MOV).
    * - Uses strict HTTP 206 parallel Range downloading (3-5x faster), falling back cleanly to single-stream
    *   if the server ignores Range headers.
-   * - For >450 MB files: hands off to Brave native downloads UNLESS user has Custom Folder mode granted,
+   * - For >450 MB files: hands off to the browser's own downloads UNLESS user has Custom Folder mode granted,
    *   in which case streams directly to OPFS -> Custom Folder with near-zero RAM.
    */
   async runDirectJob({ url, ext = 'mp4', knownSize = 0, concurrency = 6, preferStreamForFolder = false }) {

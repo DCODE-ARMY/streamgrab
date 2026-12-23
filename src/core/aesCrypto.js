@@ -1,6 +1,6 @@
 /**
  * RFC 8216 AES-128-CBC decryption for standard HLS segments via Web Crypto API.
- * Works identically in Chrome/Brave Extension pages, Offscreen Docs, Workers, and Node 22+.
+ * Works identically in extension pages, Offscreen Docs, Workers, and Node 22+.
  */
 
 export function sequenceToIv(mediaSequence) {

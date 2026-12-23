@@ -228,12 +228,12 @@ async function renderSettings() {
   if (saveMode === 'folder') {
     if (companionOnline) {
       $('mFolderName').textContent = `📁 ${companionDir || 'Downloads'}`;
-      $('mFolderPerm').textContent = 'Native companion disk folder active (works on any drive without Brave flags)';
+      $('mFolderPerm').textContent = 'Native companion disk folder active (works on any drive)';
       return;
     }
     if (typeof window.showDirectoryPicker !== 'function') {
-      $('mFolderName').textContent = 'Brave File System Access API disabled';
-      $('mFolderPerm').textContent = 'Start the Native Companion (recommended) or enable brave://flags/#file-system-access-api.';
+      $('mFolderName').textContent = 'Direct folder access is turned off in this browser';
+      $('mFolderPerm').textContent = 'Start the Native Companion (recommended). In Brave you can also enable brave://flags/#file-system-access-api.';
       return;
     }
     const handle = await getSavedDirHandle();
@@ -441,7 +441,7 @@ $('mPickFolderBtn').onclick = async () => {
     return;
   }
   if (typeof window.showDirectoryPicker !== 'function') {
-    return showToast('Start the Native Companion or enable brave://flags/#file-system-access-api in Brave');
+    return showToast('Start the Native Companion, or in Brave enable brave://flags/#file-system-access-api');
   }
   try {
     const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
